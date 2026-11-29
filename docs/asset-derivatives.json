@@ -1,0 +1,37 @@
+[
+  {
+    "source": "WhatsApp Image 2026-11-29 at 12.06.23 PM.jpeg",
+    "sha256": "7f2432e4964daade0104bd1fc8d79434dd47a4b485377955005c16c0e0d7a104",
+    "derivative": "media/logo.webp",
+    "crop": {
+      "left": 70,
+      "top": 280,
+      "width": 1165,
+      "height": 675
+    }
+  },
+  {
+    "source": "WhatsApp Image 2026-11-29 at 12.06.20 PM.jpeg",
+    "sha256": "efc37c567742e67f5abe78b30971873fdabc60d7467676509dbea5ed0dbc0d0b",
+    "derivative": "media/mixed-seeds.webp",
+    "crop": null
+  },
+  {
+    "source": "WhatsApp Image 2026-11-29 at 12.06.24 PM (1).jpeg",
+    "sha256": "1a1fa74b4d5de57219acb5fc2adb516e04b5194b16a37821849e37835f456925",
+    "derivative": "media/red-millet.webp",
+    "crop": null
+  },
+  {
+    "source": "WhatsApp Image 2026-11-29 at 12.06.24 PM (2).jpeg",
+    "sha256": "5677a427763f6a6d5fc9a994cc4b5e8579c4ae997db93ce702750074773cb178",
+    "derivative": "media/canary-seed.webp",
+    "crop": null
+  },
+  {
+    "source": "WhatsApp Image 2026-11-29 at 12.06.25 PM.jpeg",
+    "sha256": "12043cc11934ead87d21e592cbf02c918fb1c17908d433dcb1bced295c467437",
+    "derivative": "media/niger-seed.webp",
+    "crop": null
+  }
+]
