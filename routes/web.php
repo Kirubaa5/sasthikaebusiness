@@ -20,5 +20,7 @@ Route::get('/policies/{slug}', [PageController::class, 'policy'])
     ->whereIn('slug', ['privacy', 'terms', 'shipping-returns'])
     ->name('policies.show');
 
-// Commerce, authentication, newsletter and contact submissions are not implemented.
-// These informational GET pages must not imply successful account creation or purchases.
+// Commerce and customer accounts remain outside Phase 2.
+Route::post('/contact', [\App\Http\Controllers\SubmissionController::class, 'contact'])->middleware('throttle:5,1')->name('contact.store');
+Route::post('/newsletter', [\App\Http\Controllers\SubmissionController::class, 'newsletter'])->middleware('throttle:5,1')->name('newsletter.store');
+require __DIR__.'/admin.php';

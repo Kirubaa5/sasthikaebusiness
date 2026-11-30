@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(StorefrontHeaders::class);
+        $middleware->redirectGuestsTo(fn () => route('admin.login'));
+        $middleware->redirectUsersTo(fn () => route('admin.home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laravel renders resources/views/errors/{status}.blade.php when present.

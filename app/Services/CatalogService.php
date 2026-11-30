@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\HomepageBanner;
 use App\Models\Post;
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -19,36 +22,67 @@ class CatalogService
         };
     }
 
-    /** @return array<string, string> */
     public function categories(): array
     {
-        if ($this->isPreview()) {
-            return config('storefront.categories');
-        }
-
-        return Category::query()->published()->orderBy('name')->pluck('name', 'slug')->all();
+        return $this->isPreview() ? config('storefront.categories')
+            : Category::published()->orderBy('name')->pluck('name', 'slug')->all();
     }
 
-    /** @return Collection<int, array{slug:string,name:string,category:string,image:string,weight:?string,description:?string,price_minor:?int}> */
-    public function products(array $filters = []): Collection
+    // Active variants are authoritative, including an explicitly unknown price.
+    private function priceExpression(): string
     {
-        $q = $filters['q'] ?? '';
-        $category = $filters['category'] ?? '';
-        $sort = $filters['sort'] ?? 'name-asc';
+        return 'CASE WHEN EXISTS (SELECT 1 FROM product_variants WHERE product_variants.product_id = products.id AND is_active = 1) THEN (SELECT MIN(price_minor) FROM product_variants WHERE product_variants.product_id = products.id AND is_active = 1) ELSE products.price_minor END';
+    }
 
-        if ($this->isPreview()) {
-            $products = collect(config('storefront.preview_products'));
-        } else {
-            // Deliberately do not catch database failures or fall back to preview data.
-            $products = Product::query()->published()->with('category')->get()
-                ->map(fn (Product $product): array => $this->productData($product));
+    private function query(array $filters = []): Builder
+    {
+        $query = Product::published()->with(['category', 'images', 'variants.inventory', 'attributes']);
+        $query->when($filters['category'] ?? null, fn ($q, $value) => $q->whereHas('category', fn ($c) => $c->where('slug', $value)));
+        $query->when($filters['q'] ?? null, function ($query, $value) {
+            // Bind all values; escape LIKE wildcards so search is literal.
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value).'%';
+            $query->where(fn ($q) => $q->whereRaw("products.name LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("products.description LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("products.seed_variety LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("products.sku LIKE ? ESCAPE '!'", [$like]));
+        });
+        foreach (['min_price' => '>=', 'max_price' => '<='] as $field => $operator) {
+            if (isset($filters[$field]) && $filters[$field] !== '') {
+                $query->whereRaw('('.$this->priceExpression().") $operator ?", [(int) round((float) $filters[$field] * 100)]);
+            }
         }
+        $query->when(($filters['collection'] ?? '') === 'seasonal', fn ($q) => $q->where('is_seasonal', true));
+        $query->when(($filters['collection'] ?? '') === 'featured', fn ($q) => $q->where('is_featured', true));
+        return match ($filters['sort'] ?? 'name-asc') {
+            'price-asc', 'price-desc' => $query->orderByRaw('('.$this->priceExpression().') IS NULL')->orderByRaw('('.$this->priceExpression().') '.(($filters['sort'] === 'price-asc') ? 'asc' : 'desc'))->orderBy('products.id'),
+            'newest' => $query->latest('products.created_at')->orderByDesc('products.id'),
+            default => $query->orderBy('products.name', ($filters['sort'] ?? '') === 'name-desc' ? 'desc' : 'asc')->orderBy('products.id'),
+        };
+    }
 
-        return $products
-            ->filter(fn (array $product): bool => $category === '' || $product['category'] === $category)
-            ->filter(fn (array $product): bool => $q === '' || mb_stripos($product['name'].' '.($product['description'] ?? ''), $q) !== false)
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE, $sort === 'name-desc')
-            ->values();
+    public function products(array $filters = []): Collection|LengthAwarePaginator
+    {
+        if ($this->isPreview()) {
+            return collect(config('storefront.preview_products'))
+                ->filter(fn ($p) => empty($filters['category']) || $p['category'] === $filters['category'])
+                ->filter(fn ($p) => empty($filters['q']) || mb_stripos($p['name'].' '.$p['description'], $filters['q']) !== false)
+                ->filter(fn ($p) => !isset($filters['min_price']) && !isset($filters['max_price']) && empty($filters['collection']))
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE, ($filters['sort'] ?? '') === 'name-desc')->values();
+        }
+        return $this->query($filters)->paginate(12)->withQueryString()->through(fn (Product $p) => $this->productData($p));
+    }
+
+    public function selection(string $type, int $limit = 4): Collection
+    {
+        if ($this->isPreview()) {
+            return $type === 'featured' ? $this->products()->take($limit) : collect();
+        }
+        return $this->query(['collection' => $type])->limit($limit)->get()->map(fn ($p) => $this->productData($p));
+    }
+
+    public function banners(): Collection
+    {
+        return $this->isPreview() ? collect() : HomepageBanner::where('is_active', true)->orderBy('position')->orderBy('id')->get();
     }
 
     public function product(string $slug): ?array
@@ -56,55 +90,38 @@ class CatalogService
         if ($this->isPreview()) {
             return collect(config('storefront.preview_products'))->firstWhere('slug', $slug);
         }
-
-        $product = Product::query()->published()->with('category')->where('slug', $slug)->first();
-
+        $product = $this->query()->where('products.slug', $slug)->first();
         return $product ? $this->productData($product) : null;
     }
 
-    /** @return Collection<int, array{slug:string,title:string,excerpt:?string,body:string,published_at:?string}> */
-    public function posts(): Collection
+    public function related(array $product): Collection
     {
         if ($this->isPreview()) {
-            return collect();
+            return $this->products(['category' => $product['category']])->where('slug', '!=', $product['slug'])->take(4);
         }
-
-        return Post::query()->published()->latest('published_at')->get()
-            ->map(fn (Post $post): array => $this->postData($post));
+        return $this->query(['category' => $product['category']])->where('products.slug', '!=', $product['slug'])->limit(4)->get()->map(fn ($p) => $this->productData($p));
     }
 
-    public function post(string $slug): ?array
+    public function posts(): Collection
     {
-        if ($this->isPreview()) {
-            return null;
-        }
-
-        $post = Post::query()->published()->where('slug', $slug)->first();
-
-        return $post ? $this->postData($post) : null;
+        return $this->isPreview() ? collect() : Post::published()->with(['author', 'category', 'tags'])->latest('published_at')->limit(3)->get();
     }
 
     private function productData(Product $product): array
     {
+        $variants = $product->variants->where('is_active', true)->values();
+        $stock = $variants->isEmpty() || $variants->contains(fn ($v) => $v->inventory === null) ? null : (int) $variants->sum(fn ($v) => $v->inventory->quantity);
         return [
-            'slug' => $product->slug,
-            'name' => $product->name,
-            'category' => $product->category->slug,
-            'image' => $product->image,
-            'weight' => $product->weight,
-            'description' => $product->description,
-            'price_minor' => $product->price_minor,
-        ];
-    }
-
-    private function postData(Post $post): array
-    {
-        return [
-            'slug' => $post->slug,
-            'title' => $post->title,
-            'excerpt' => $post->excerpt,
-            'body' => $post->body,
-            'published_at' => $post->published_at?->toDateString(),
+            'slug' => $product->slug, 'name' => $product->name,
+            'category' => $product->category->slug, 'category_name' => $product->category->name,
+            'image' => $product->images->first()?->path ?: $product->image,
+            'weight' => $product->weight, 'description' => $product->description,
+            'price_minor' => $variants->isNotEmpty() ? $variants->min('price_minor') : $product->price_minor,
+            'stock' => $stock, 'variants' => $variants, 'images' => $product->images,
+            'attributes' => $product->attributes, 'sku' => $product->sku,
+            'seed_variety' => $product->seed_variety, 'seed_quantity' => $product->seed_quantity,
+            'growing_season' => $product->growing_season, 'germination_info' => $product->germination_info,
+            'sowing_instructions' => $product->sowing_instructions, 'cultivation_details' => $product->cultivation_details,
         ];
     }
 }

@@ -1,8 +1,14 @@
 <?php
 
 return [
-    'default' => 'mysql',
+    'default' => env('DB_CONNECTION', 'mysql'),
     'connections' => [
+        'sqlite' => [
+            'driver' => 'sqlite',
+            'database' => env('DB_DATABASE', ':memory:'),
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ],
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
