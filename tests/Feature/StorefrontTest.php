@@ -28,8 +28,6 @@ class StorefrontTest extends TestCase
             ['/contact', 'pages.contact'],
             ['/cart', 'pages.cart'],
             ['/login', 'pages.login'],
-            ['/checkout', 'pages.checkout'],
-            ['/account', 'pages.account'],
             ['/policies/privacy', 'pages.policy'],
             ['/policies/terms', 'pages.policy'],
             ['/policies/shipping-returns', 'pages.policy'],

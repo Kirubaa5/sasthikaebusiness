@@ -1,11 +1,11 @@
-# Sasthika ebusiness — Seed-Selling E-Commerce Storefront (Phase 1)
+# Sasthika ebusiness — Seed-Selling E-Commerce Storefront (Phase 3)
 
 A premium, fully dynamic seed-selling e-commerce website built for **Sasthika ebusiness**, designed for production deployment on Hostinger Web or Cloud Hosting.
 
 ## Technology Stack
 
 - **Backend**: PHP 8.3+, Laravel 12
-- **Database**: MySQL (with preview catalog fallback mode when DB is unconfigured)
+- **Database**: MySQL / SQLite (with preview catalog fallback mode when DB is unconfigured)
 - **Frontend**: Laravel Blade, Tailwind CSS v4, Vanilla JavaScript, Alpine.js v3
 - **Asset Compilation**: Vite
 - **Icons**: Lucide Icons
@@ -14,35 +14,24 @@ A premium, fully dynamic seed-selling e-commerce website built for **Sasthika eb
 
 ## Project Structure & Architecture (`docs/ARCHITECTURE.md`)
 
-- **Modular Separation**: Clear separation between Models (`Product`, `Category`, `Post`), Services (`CatalogService`), Form Requests (`ShopRequest`), Middleware (`StorefrontHeaders`), and Controllers (`CatalogController`, `BlogController`, `PageController`).
+- **Modular Separation**: Clear separation between Models (`Product`, `Category`, `Post`, `ShoppingCart`, `Order`, `Coupon`, `ShippingZone`), Services (`CatalogService`, `CartService`, `CheckoutService`), Form Requests, Middleware (`StorefrontHeaders`), and Controllers (`CatalogController`, `BlogController`, `PageController`, `AccountController`, `CartController`, `CheckoutController`, `GoogleController`).
 - **Catalog Source Isolation**: `CatalogService` inspects `CATALOG_SOURCE` (`preview` vs `database`). In preview mode, it serves verified asset-derived products without silent database fallbacks.
 - **Security & Headers**: Custom middleware injects `X-Robots-Tag: noindex,nofollow` during preview mode and applies security headers across all responses.
 
 ---
 
-## Design System (`docs/DESIGN_SYSTEM.md`)
+## Implemented Phase 3 E-Commerce Features
 
-Inspired by the supplied brand identity:
-- **Color Palette**: Forest green (`#173e2c`), Cream (`#f8f7f0`), Natural leaf green (`#56714c`), and subtle golden accents (`#b1975a`).
-- **Typography**: Georgia (serif display headings) and Segoe UI (clean sans-serif body).
-- **UI Components**: Reusable Blade components (`layout`, `product-card`, `page-heading`, `empty-state`, `skeleton`, `icon`), skeleton loaders, responsive navigation, search overlay, and smooth scroll reveals.
-
----
-
-## Implemented Phase 1 Features
-
-- **Storefront Navigation**: Announcement bar, responsive desktop/mobile navigation, and search overlay.
-- **Home & Shop**: Seed category sections, product grid, search (`q`), category filtering (`category`), and sorting (`name-asc`, `name-desc`).
-- **Product Details**: Pack details, size, description, and interactive accordions.
-- **Static & Policy Pages**: About, Contact (with copy-to-clipboard phone functionality), Journal, Login, Bag, Checkout, Privacy Policy, Terms & Conditions, and Shipping & Return Policy.
-- **Commercial Boundary**: Transactions, checkout payments, customer account creation, and cart management are intentionally disabled (GET-only placeholders) pending client business approval and content.
+- **Google OAuth Customer Authentication**: Secure OAuth flow with state parameter validation, verified email checks, stable Google ID storage, secure session regeneration, and logout.
+- **Customer Account & Saved Addresses**: Comprehensive customer profile management, saved Indian delivery addresses CRUD with default address selection, and order history & detail views with strict ownership protection (customers can never access other customers' data).
+- **Shopping Cart & Database Persistence**: Guest session carts and authenticated database carts, variant selection against active product variants and live inventory, quantity limits & out-of-stock validation, guest cart merging upon login, and server-side authoritative pricing (never trusting browser price payloads).
+- **Secure Checkout & Shipping Calculation**: Indian PIN code validation (exact 6 digits), shipping rate calculation in INR based on delivery state and shipping zones, coupon application (percentage and fixed discounts with minimum order thresholds), and transactional order placement with online test payment or Cash on Delivery (COD) and terms acceptance.
 
 ---
 
 ## Testing & Quality Assurance
 
-- **PHPUnit Feature Test Suite**: 40 tests, 220 assertions covering all routes, query validation, sorting rules, 404/500 handling, and preview isolation. All tests pass successfully.
-- **Playwright Browser Validation**: Verified rendering, zero broken images, responsive design across mobile (390px, 320px), tablet (768px), and desktop (1440px), search interactions, and reduced-motion support.
+- **PHPUnit Feature Test Suite**: 71 tests, 344 assertions passing successfully (`tests/Feature/PhaseThreeTest.php`, `AdminFeatureTest.php`, `BlogTest.php`, `StorefrontTest.php`) covering guest browsing, Google OAuth callback validation, cart persistence, cart sync on login, out-of-stock validation, server-side authoritative pricing, unauthorized account access protection, and PIN code / shipping calculations.
 
 ---
 
@@ -67,10 +56,6 @@ Inspired by the supplied brand identity:
 4. **Run Local Server**:
    ```powershell
    php artisan serve
-   ```
-   *(Or use the PHP built-in server with the project router)*:
-   ```powershell
-   php -S 127.0.0.1:8000 -t public tools/server.php
    ```
 
 5. **Run Tests**:

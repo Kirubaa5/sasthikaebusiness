@@ -42,23 +42,29 @@
                 @endforeach
             </dl>
             @if(!empty($product['variants']) && $product['variants']->count())
-                <div class="variant-picker">
-                    <label for="product-variant">Choose a packet</label>
-                    <select id="product-variant" data-variant-select>
+                <form action="{{ route('cart.add') }}" method="POST" class="form-stack">
+                    @csrf
+                    <div class="variant-picker">
+                        <label for="product-variant">Choose a packet</label>
+                        <select id="product-variant" name="product_variant_id" data-variant-select>
+                            @foreach($product['variants'] as $variant)
+                                <option value="{{ $variant->id }}">{{ $variant->name }} — {{ $variant->weight }} — {{ $variant->price_minor !== null ? 'INR '.number_format($variant->price_minor / 100, 2) : 'Price unconfirmed' }} — {{ $variant->inventory === null ? 'Availability unconfirmed' : ($variant->inventory->quantity > 0 ? 'In stock' : 'Out of stock') }}</option>
+                            @endforeach
+                        </select>
                         @foreach($product['variants'] as $variant)
-                            <option value="{{ $variant->id }}">{{ $variant->name }} — {{ $variant->weight }} — {{ $variant->price_minor !== null ? 'INR '.number_format($variant->price_minor / 100, 2) : 'Price unconfirmed' }} — {{ $variant->inventory === null ? 'Availability unconfirmed' : ($variant->inventory->quantity > 0 ? 'In stock' : 'Out of stock') }}</option>
+                            <dl class="product-facts" data-variant-detail="{{ $variant->id }}" @if(!$loop->first) hidden @endif>
+                                <div><dt>SKU</dt><dd>{{ $variant->sku }}</dd></div>
+                                <div><dt>Seed quantity</dt><dd>{{ $variant->seed_quantity ?? 'To be confirmed' }}</dd></div>
+                                <div><dt>Stock quantity</dt><dd>{{ $variant->inventory?->quantity ?? 'To be confirmed' }}</dd></div>
+                            </dl>
                         @endforeach
-                    </select>
-                    @foreach($product['variants'] as $variant)
-                        <dl class="product-facts" data-variant-detail="{{ $variant->id }}" @if(!$loop->first) hidden @endif>
-                            <div><dt>SKU</dt><dd>{{ $variant->sku }}</dd></div>
-                            <div><dt>Seed quantity</dt><dd>{{ $variant->seed_quantity ?? 'To be confirmed' }}</dd></div>
-                            <div><dt>Stock quantity</dt><dd>{{ $variant->inventory?->quantity ?? 'To be confirmed' }}</dd></div>
-                        </dl>
-                    @endforeach
-                </div>
+                    </div>
+                    <input type="hidden" name="quantity" value="1">
+                    <button type="submit" class="button button-full">Add to bag <x-icon name="shopping-bag" /></button>
+                </form>
+            @else
+                <button type="button" class="button button-full" disabled>Online ordering coming soon <x-icon name="shopping-bag" /></button>
             @endif
-            <button type="button" class="button button-full" disabled>Online ordering coming soon <x-icon name="shopping-bag" /></button>
             <a href="{{ route('contact') }}" class="button button-outline button-full">Ask about this product <x-icon name="arrow-up-right" /></a>
             <div class="product-accordions">
                 <details open>
