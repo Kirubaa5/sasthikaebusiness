@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Coupon;
+use App\Models\Order;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\InventoryService;
+use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -27,12 +29,11 @@ class CheckoutController extends Controller
         $user->load('addresses');
         $defaultAddress = $user->addresses->firstWhere('is_default', true) ?? $user->addresses->first();
 
-        // Calculate default shipping for default address state or default state
         $state = $defaultAddress?->state ?? 'Tamil Nadu';
         $shippingAmount = $checkoutService->calculateShipping($state, $subtotal);
 
         $appliedCouponCode = session('applied_coupon_code');
-        $coupon = $appliedCouponCode ? Coupon::query()->where('code', $appliedCouponCode)->first() : null;
+        $coupon = $appliedCouponCode ? \App\Models\Coupon::query()->where('code', $appliedCouponCode)->first() : null;
         $discountAmount = $coupon ? $coupon->calculateDiscount($subtotal) : 0;
 
         $total = max(0, $subtotal + $shippingAmount - $discountAmount);
@@ -76,7 +77,13 @@ class CheckoutController extends Controller
         return back()->with('success', 'Coupon removed.');
     }
 
-    public function placeOrder(Request $request, CartService $cartService, CheckoutService $checkoutService): RedirectResponse
+    public function placeOrder(
+        Request $request,
+        CartService $cartService,
+        CheckoutService $checkoutService,
+        PaymentService $paymentService,
+        InventoryService $inventoryService
+    ): RedirectResponse|View
     {
         $user = auth()->user();
         if (!$user) {
@@ -110,8 +117,17 @@ class CheckoutController extends Controller
             'pin_code' => $validated['pin_code'],
         ];
 
+        // Stock check before placing order
+        foreach ($cart->items as $item) {
+            $variant = $item->variant;
+            $stock = $variant?->inventory?->quantity ?? 0;
+            if ($stock < $item->quantity) {
+                return back()->withErrors(['checkout' => "Insufficient stock for {$variant?->product?->name} ({$variant?->name}). Available: {$stock}, Requested: {$item->quantity}"]);
+            }
+        }
+
         $appliedCouponCode = session('applied_coupon_code');
-        $coupon = $appliedCouponCode ? Coupon::query()->where('code', $appliedCouponCode)->first() : null;
+        $coupon = $appliedCouponCode ? \App\Models\Coupon::query()->where('code', $appliedCouponCode)->first() : null;
 
         try {
             $order = $checkoutService->placeOrder([
@@ -121,10 +137,45 @@ class CheckoutController extends Controller
             ], $cart, $coupon);
 
             session()->forget('applied_coupon_code');
+
+            if ($validated['payment_method'] === 'cod') {
+                $paymentService->handleCodOrder($order, $inventoryService);
+                return redirect()->route('account.orders.show', $order)->with('success', 'Order placed successfully with Cash on Delivery!');
+            } else {
+                // Online payment (Razorpay)
+                $razorpayData = $paymentService->createRazorpayOrder($order);
+                return view('pages.payment', [
+                    'order' => $order,
+                    'razorpayData' => $razorpayData,
+                ]);
+            }
         } catch (\Exception $e) {
             return back()->withErrors(['checkout' => $e->getMessage()]);
         }
+    }
 
-        return redirect()->route('account.orders.show', $order)->with('success', 'Order placed successfully!');
+    public function verifyPayment(Request $request, PaymentService $paymentService, InventoryService $inventoryService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'razorpay_order_id' => ['required', 'string'],
+            'razorpay_payment_id' => ['required', 'string'],
+            'razorpay_signature' => ['required', 'string'],
+        ]);
+
+        try {
+            $order = $paymentService->verifyAndCapturePayment($validated, $inventoryService);
+            return redirect()->route('account.orders.show', $order)->with('success', 'Payment verified successfully and order is confirmed!');
+        } catch (\Exception $e) {
+            return redirect()->route('account')->with('error', 'Payment verification failed: ' . $e->getMessage());
+        }
+    }
+
+    public function webhook(Request $request, PaymentService $paymentService)
+    {
+        $signature = $request->header('X-Razorpay-Signature', '');
+        $payload = $request->all();
+
+        $success = $paymentService->handleWebhook($payload, $signature);
+        return response()->json(['status' => $success ? 'success' : 'ignored']);
     }
 }

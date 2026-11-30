@@ -17,6 +17,35 @@
             </div>
         </div>
 
+        @if($order->shipments->isNotEmpty())
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 1.25rem; border-radius: 8px; margin-bottom: 2rem;">
+                <h3 style="color: #166534; margin-bottom: 0.5rem; font-size: 1.05rem;">Shipment & Tracking Information</h3>
+                @foreach($order->shipments as $shipment)
+                    <p style="margin: 0 0 0.25rem 0; color: #15803d;">Courier: <strong>{{ $shipment->courier_name }}</strong></p>
+                    <p style="margin: 0 0 0.25rem 0; color: #15803d;">Tracking Number: <strong>{{ $shipment->tracking_number }}</strong></p>
+                    @if($shipment->tracking_url)
+                        <p style="margin: 0 0 0.25rem 0;"><a href="{{ $shipment->tracking_url }}" target="_blank" class="text-link" style="color: #16a34a;">Track shipment package &rarr;</a></p>
+                    @endif
+                    <p style="margin: 0; font-size: 0.85rem; color: #65a30d;">Dispatched at: {{ $shipment->dispatched_at?->format('d M Y, H:i') ?? 'N/A' }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        @if($order->statusHistories->isNotEmpty())
+            <div style="margin-bottom: 2rem;">
+                <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem;">Order Status Timeline</h3>
+                <ul style="list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--color-border, #e2e8f0); padding-left: 1rem;">
+                    @foreach($order->statusHistories as $history)
+                        <li style="margin-bottom: 1rem; position: relative;">
+                            <div style="font-size: 0.85rem; color: var(--color-muted, #64748b);">{{ $history->created_at->format('d M Y, H:i') }}</div>
+                            <div style="font-weight: 600; text-transform: uppercase; font-size: 0.9rem; color: var(--color-primary, #173e2c);">{{ $history->from_status ?? 'created' }} &rarr; {{ $history->to_status }}</div>
+                            @if($history->notes)<div style="font-size: 0.875rem; color: var(--color-muted, #64748b);">{{ $history->notes }}</div>@endif
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <div style="margin-bottom: 2rem;">
             <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Items ordered</h3>
             <table style="width: 100%; border-collapse: collapse;">
@@ -68,8 +97,9 @@
             </div>
         </div>
 
-        <div style="text-align: center;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border, #e2e8f0); padding-top: 1.5rem;">
             <a href="{{ route('account') }}" class="text-link">Back to account overview <x-icon name="arrow-right" /></a>
+            <button onclick="window.print();" class="button button-outline" style="font-size: 0.875rem;">Print Invoice / Receipt</button>
         </div>
     </div>
 </section>

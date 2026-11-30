@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\{BlogCategory, BlogTag, BusinessSetting, Category, ContactSubmission, HomepageBanner, Inventory, NewsletterSubscription, Post, Product, ProductAttribute, ProductImage, ProductVariant, User};
+use App\Models\{BlogCategory, BlogTag, BusinessSetting, Category, ContactSubmission, HomepageBanner, Inventory, NewsletterSubscription, Post, Product, ProductAttribute, ProductImage, ProductVariant, User, Order, Payment, Shipment, Refund, InventoryTransaction, AdminActivityLog, ShippingZone, Coupon};
 use App\Services\BusinessSettings;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,6 +33,47 @@ class Resources
             ]],
             'inventory' => ['model' => Inventory::class, 'label' => 'Variant inventory', 'fields' => [
                 'product_variant_id' => ['select', 'Variant', true, ProductVariant::class], 'quantity' => ['integer', 'Quantity in stock', true],
+            ]],
+            'orders' => ['model' => Order::class, 'label' => 'Orders', 'business' => true, 'no_create' => true, 'no_edit' => true, 'fields' => [
+                'order_number' => ['readonly', 'Order Number'], 'user_id' => ['select', 'Customer', true, User::class],
+                'status' => ['choices', 'Status', true, ['pending' => 'Pending', 'processing' => 'Processing', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'cancelled' => 'Cancelled']],
+                'payment_method' => ['readonly', 'Payment Method'], 'payment_status' => ['readonly', 'Payment Status'],
+                'total_amount_minor' => ['readonly', 'Total (Paise)'],
+            ]],
+            'payments' => ['model' => Payment::class, 'label' => 'Payments', 'business' => true, 'no_create' => true, 'no_edit' => true, 'fields' => [
+                'order_id' => ['select', 'Order', true, Order::class], 'razorpay_order_id' => ['readonly', 'Razorpay Order ID'],
+                'razorpay_payment_id' => ['readonly', 'Razorpay Payment ID'], 'amount_minor' => ['readonly', 'Amount (Paise)'],
+                'status' => ['readonly', 'Status'], 'method' => ['readonly', 'Method'],
+            ]],
+            'shipments' => ['model' => Shipment::class, 'label' => 'Shipments', 'business' => true, 'no_create' => false, 'fields' => [
+                'order_id' => ['select', 'Order', true, Order::class], 'courier_name' => ['text', 'Courier Name', true],
+                'tracking_number' => ['text', 'Tracking Number', true], 'tracking_url' => ['url', 'Tracking URL'],
+                'dispatched_at' => ['datetime-local', 'Dispatched At'], 'delivered_at' => ['datetime-local', 'Delivered At'],
+            ]],
+            'refunds' => ['model' => Refund::class, 'label' => 'Refunds', 'business' => true, 'no_create' => false, 'fields' => [
+                'order_id' => ['select', 'Order', true, Order::class], 'amount_minor' => ['integer', 'Amount (Paise)', true],
+                'reason' => ['textarea', 'Reason'], 'status' => ['choices', 'Status', true, ['pending' => 'Pending', 'processed' => 'Processed', 'failed' => 'Failed']],
+            ]],
+            'inventory-logs' => ['model' => InventoryTransaction::class, 'label' => 'Inventory Transactions', 'business' => true, 'no_create' => true, 'no_edit' => true, 'fields' => [
+                'product_variant_id' => ['select', 'Variant', true, ProductVariant::class], 'type' => ['readonly', 'Type'],
+                'quantity_delta' => ['readonly', 'Delta'], 'previous_quantity' => ['readonly', 'Previous Qty'], 'new_quantity' => ['readonly', 'New Qty'],
+            ]],
+            'admin-logs' => ['model' => AdminActivityLog::class, 'label' => 'Admin Activity Logs', 'business' => true, 'no_create' => true, 'no_edit' => true, 'fields' => [
+                'user_id' => ['select', 'Admin User', true, User::class], 'action' => ['readonly', 'Action'],
+                'description' => ['readonly', 'Description'], 'ip_address' => ['readonly', 'IP Address'],
+            ]],
+            'customers' => ['model' => User::class, 'label' => 'Customers', 'business' => true, 'no_create' => true, 'fields' => [
+                'name' => ['text', 'Name', true], 'email' => ['text', 'Email', true], 'role' => ['choices', 'Role', true, ['customer' => 'Customer', 'editor' => 'Editor', 'admin' => 'Admin']],
+                'phone' => ['text', 'Phone'],
+            ]],
+            'coupons' => ['model' => Coupon::class, 'label' => 'Coupons', 'business' => true, 'fields' => [
+                'code' => ['text', 'Code', true], 'discount_type' => ['choices', 'Discount Type', true, ['percentage' => 'Percentage', 'fixed' => 'Fixed Amount']],
+                'discount_value' => ['integer', 'Discount Value', true], 'min_order_amount_minor' => ['integer', 'Min Order Amount (Paise)'],
+                'expires_at' => ['datetime-local', 'Expires At'], 'is_active' => ['checkbox', 'Active'],
+            ]],
+            'shipping-zones' => ['model' => ShippingZone::class, 'label' => 'Shipping Zones', 'business' => true, 'fields' => [
+                'name' => ['text', 'Zone Name', true], 'base_rate_minor' => ['integer', 'Base Rate (Paise)', true],
+                'free_shipping_threshold_minor' => ['integer', 'Free Shipping Threshold (Paise)'], 'is_active' => ['checkbox', 'Active'],
             ]],
             'images' => ['model' => ProductImage::class, 'label' => 'Product gallery images', 'fields' => [
                 'product_id' => ['select', 'Product', true, Product::class], 'alt' => ['text', 'Alternative text'], 'position' => ['integer', 'Position', true],
@@ -91,7 +132,7 @@ class Resources
         foreach ($definition['fields'] as $name => $field) {
             if (in_array($field[0], ['select', 'multiple'], true)) {
                 $options[$name] = $field[3]::query()->orderBy('id')->get()->mapWithKeys(fn (Model $row): array => [
-                    $row->getKey() => '#'.$row->getKey().' '.($row->name ?? $row->title ?? $row->email).($row instanceof ProductVariant ? ' ('.$row->sku.')' : ''),
+                    $row->getKey() => '#'.$row->getKey().' '.($row->name ?? $row->title ?? $row->email ?? $row->order_number ?? $row->sku).($row instanceof ProductVariant ? ' ('.$row->sku.')' : ''),
                 ])->all();
             } elseif ($field[0] === 'choices') {
                 $options[$name] = $field[3];

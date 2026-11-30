@@ -1,27 +1,34 @@
-# Project Progress - Sasthika ebusiness (Phase 3)
+# Project Progress - Sasthika ebusiness (Phase 4)
 
-## Milestone 1: Asset Inspection & Inventory
-- **Completed**: Recursively inspected the project directory and 9 JPEGs + 3 MP4 videos.
-- **Asset Inventory**: Created `docs/ASSET_INVENTORY.md` documenting verified product pack shots (Mixed Seeds 500g, Red Millet 250g, Canary Seed 250g, Niger Seed 250g) and brand logo.
-- **Governance**: Withheld promotional banners and video files pending verification. Preserved original assets without modification.
+## Milestone 1: Phase 4 Database Schema & Migrations
+- **Completed**: Created and executed database migration for Phase 4 e-commerce operational tables:
+  1. `payments`: order tracking, razorpay order id, payment id, signature, amount in minor units, currency, status, method, raw response.
+  2. `payment_events`: audit logging for payment callbacks, captures, and webhooks.
+  3. `shipments`: order fulfillment tracking with courier name, tracking number, tracking URL, dispatched and delivered timestamps.
+  4. `order_status_histories`: complete state transition audit log per order.
+  5. `inventory_transactions`: SKU-based stock movement logs (sale, restock, adjustment, reservation) with delta tracking.
+  6. `refunds`: payment refund processing records.
+  7. `admin_activity_logs`: administrative action auditing with IP tracking.
 
-## Milestone 2: Backend Architecture & Foundation
-- **Completed**: Set up Laravel 12 modular architecture with MySQL support and file-based preview catalog mode.
-- **Deliverables**: Created models (`Product`, `Category`, `Post`), `CatalogService`, `ShopRequest`, security headers middleware, controllers, database migrations, and `storefront.php` configuration.
+## Milestone 2: Models & Relationships
+- **Completed**: Implemented Eloquent models (`Payment`, `PaymentEvent`, `Shipment`, `OrderStatusHistory`, `InventoryTransaction`, `Refund`, `AdminActivityLog`).
+- **Updated**: Extended `Order` model with complete relationships (`payments`, `shipments`, `statusHistories`, `refunds`, `user`, `items`), status lifecycle transitions, and snapshot preservation.
 
-## Milestone 3: Design System & Frontend Development
-- **Completed**: Built a premium agricultural visual identity inspired by the supplied brand materials.
-- **Design System**: Forest green (`#173e2c`), cream paper (`#f8f7f0`), leaf green (`#56714c`), gold accents (`#b1975a`), Georgia serif headings, and Segoe UI body typography.
-- **Components & Layouts**: Reusable Blade components (`layout`, `product-card`, `page-heading`, `empty-state`, `skeleton`, `icon`), Alpine.js interactivity, search overlay, and responsive CSS compiled via Vite.
+## Milestone 3: Payment Gateway & Inventory Engine
+- **Completed**:
+  1. **`PaymentService`**: Razorpay order creation, server-side cryptographic signature verification, webhook handler with idempotency and duplicate protection, failed payment handling, and refund processing. COD handling implemented. Frontend verification flow never trusts client callbacks blindly.
+  2. **`InventoryService`**: SKU-based stock tracking with row-level locking (`lockForUpdate()`) to prevent overselling under concurrency, automatic deduction on confirmation, restoration on cancellation/refund, low-stock alerts, and transaction history logging.
 
-## Milestone 4: Customer Storefront Layouts & Pages
-- **Completed**: Built layouts for Home, Shop, Product Details, About, Contact, Cart, Login, Checkout, Account, Journal, and Policies (Privacy, Terms, Shipping & Returns).
+## Milestone 4: Professional Admin Dashboard & CRUD Modules
+- **Completed**:
+  - **Metrics Dashboard**: Real-time calculated Total Revenue, Total Orders, Total Customers, Products Sold, Pending Orders, and low-stock product alerts.
+  - **Administrative CRUD & Management Modules**: Products, Categories, Variant Inventory, Orders (status lifecycle changes, shipment entry, refunds), Customers, Payments, Coupons, Blog Posts, Banners, Shipping Configuration, Business Settings, and Role/Permission enforcement (Admin vs Editor RBAC via Gates).
 
-## Milestone 5: Phase 3 E-Commerce Implementation
-- **Completed**: Implemented full Phase 3 e-commerce workflow:
-  1. **Database Schema & Migrations**: Added `google_id`, `avatar`, and `phone` columns to `users`, and created `customer_addresses`, `shopping_carts`, `cart_items`, `coupons`, `shipping_zones`, `orders`, and `order_items` tables.
-  2. **Models & Relationships**: Implemented `CustomerAddress`, `ShoppingCart`, `CartItem`, `Coupon`, `ShippingZone`, `Order`, `OrderItem`, and User OAuth relationship.
-  3. **Services**: Built `CartService` (guest session carts, database carts, variant validation, out-of-stock validation, guest cart merging upon login, authoritative backend pricing) and `CheckoutService` (6-digit Indian PIN code validation, INR shipping zone calculation, coupon application, transactional order placement).
-  4. **Controllers & Authentication**: Implemented `Auth\GoogleController` (secure OAuth state validation, verified email check, stable google_id storage, session regeneration, logout), `AccountController` (profile management, saved address CRUD, order history, order details with strict authorization checks), `CartController` (cart page, JSON drawer endpoint, quantity updates), and `CheckoutController` (checkout requiring Google login, address selection, shipping calculation, coupon application, order placement).
-  5. **Views**: Designed and updated professional customer login with Google OAuth button, cart page & drawer, account overview with profile, addresses & order history, order details, and secure checkout page.
-  6. **Testing**: 71 PHPUnit feature tests (344 assertions) passing successfully, including `tests/Feature/PhaseThreeTest.php` covering guest browsing, Google OAuth callback, cart persistence, cart sync on login, out-of-stock limits, authoritative server-side pricing, unauthorized account access protection, PIN code validation, and checkout responsiveness.
+## Milestone 5: Customer Order Experience & Notifications
+- **Completed**:
+  - Secure order confirmation, detailed order history, status timeline visualization, shipment tracking integration, printable invoice/receipt view (`resources/views/pages/order-detail.blade.php`), and secure payment flow simulation.
+
+## Milestone 6: Testing & Quality Assurance
+- **Completed**:
+  - **`tests/Feature/PhaseFourTest.php`**: Comprehensive feature tests covering purchasing workflows with concurrent inventory locks, duplicate payment callback idempotency, invalid signature rejection, cancellations, refunds, and unauthorized admin access protection.
+  - **Test Suite Status**: 75 PHPUnit feature tests (357 assertions) passing successfully.

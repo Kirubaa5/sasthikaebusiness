@@ -57,7 +57,7 @@ class CheckoutService
             'order_number' => 'SAS-' . strtoupper(Str::random(8)),
             'status' => 'pending',
             'payment_method' => $data['payment_method'] ?? 'online',
-            'payment_status' => ($data['payment_method'] ?? 'online') === 'cod' ? 'pending' : 'paid', // test payment success or cod pending
+            'payment_status' => 'pending', // Always pending until server-side payment verification or COD initiation
             'subtotal_minor' => $subtotalMinor,
             'shipping_amount_minor' => $shippingAmountMinor,
             'discount_amount_minor' => $discountAmountMinor,
@@ -82,10 +82,7 @@ class CheckoutService
                 'subtotal_minor' => $itemSubtotal,
             ]);
 
-            // Decrement inventory
-            if ($variant && $variant->inventory) {
-                $variant->inventory->decrement('quantity', $item->quantity);
-            }
+            // Note: Inventory is deducted upon payment confirmation or COD order placement, not during unplaced cart checkout initiation.
         }
 
         // Clear cart
