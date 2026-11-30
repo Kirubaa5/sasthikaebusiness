@@ -32,7 +32,13 @@ class AdminResourceRequest extends FormRequest
             $rules[$name] = [($field[2] ?? false) ? 'required' : 'nullable'];
             switch ($type) {
                 case 'checkbox': $rules[$name] = ['required', 'boolean']; break;
-                case 'integer': array_push($rules[$name], 'integer', 'min:0', 'max:'.($name === 'price_minor' ? '999999999999' : '4294967295')); break;
+                case 'integer':
+                    if (in_array($name, ['price_minor', 'amount_minor', 'total_amount_minor', 'base_rate_minor', 'free_shipping_threshold_minor', 'discount_value', 'min_order_amount_minor'], true)) {
+                        array_push($rules[$name], 'numeric', 'min:0', 'max:999999999');
+                    } else {
+                        array_push($rules[$name], 'integer', 'min:0', 'max:4294967295');
+                    }
+                    break;
                 case 'select': array_push($rules[$name], 'integer', Rule::exists((new $field[3])->getTable(), 'id')); break;
                 case 'multiple':
                     $rules[$name] = ['nullable', 'array', 'max:100'];
@@ -77,6 +83,16 @@ class AdminResourceRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $definition = Resources::get($this->route('resource'));
+
+        // Convert rupee input to minor units (paise) before validation
+        $input = $this->all();
+        foreach (['price_minor', 'amount_minor', 'total_amount_minor', 'base_rate_minor', 'free_shipping_threshold_minor', 'discount_value', 'min_order_amount_minor'] as $priceField) {
+            if (isset($input[$priceField]) && $input[$priceField] !== '') {
+                $input[$priceField] = (int) round((float) $input[$priceField] * 100);
+            }
+        }
+        $this->replace($input);
+
         foreach ($definition['fields'] as $name => $field) {
             if ($field[0] === 'checkbox' && !$this->has($name)) {
                 $this->merge([$name => false]);

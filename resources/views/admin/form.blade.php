@@ -17,33 +17,44 @@
                 @php
                     $type = $field[0];
                     $required = $field[2] ?? false;
-                    $value = old($name, $record->getAttribute($name));
-                    if ($type === 'datetime-local' && $value instanceof \DateTimeInterface) $value = $value->format('Y-m-d\TH:i');
+                    $rawVal = $record->getAttribute($name);
+                    // Convert minor units (paise) to major units (INR rupees) for price fields in the form
+                    if (in_array($name, ['price_minor', 'amount_minor', 'total_amount_minor', 'base_rate_minor', 'free_shipping_threshold_minor', 'discount_value', 'min_order_amount_minor'], true)) {
+                        $displayVal = old($name, $rawVal !== null ? $rawVal / 100 : '');
+                    } else {
+                        $displayVal = old($name, $rawVal);
+                    }
+                    if ($type === 'datetime-local' && $displayVal instanceof \DateTimeInterface) $displayVal = $displayVal->format('Y-m-d\TH:i');
                 @endphp
                 <div class="form-field" style="margin-bottom: 20px;">
-                    <label for="field-{{ $name }}" style="font-weight: 600; margin-bottom: 6px; display: block;">{{ $field[1] }}{{ $required ? ' *' : '' }}</label>
+                    <label for="field-{{ $name }}" style="font-weight: 600; margin-bottom: 6px; display: block;">
+                        {{ $field[1] }}{{ in_array($name, ['price_minor', 'amount_minor'], true) ? ' (in ₹ Rupees)' : '' }}{{ $required ? ' *' : '' }}
+                    </label>
 
                     @if($type === 'readonly')
                         <div id="field-{{ $name }}" style="padding: 12px; background: #f0f3ea; border: 1px solid var(--line); border-radius: 3px; color: var(--ink);">
-                            {{ $record->getAttribute($name) ?: '—' }}
+                            {{ in_array($name, ['price_minor', 'amount_minor', 'total_amount_minor'], true) && $rawVal !== null ? '₹ ' . number_format($rawVal / 100, 2) : ($rawVal ?: '—') }}
                         </div>
                     @elseif($type === 'checkbox')
                         <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
                             <input type="hidden" name="{{ $name }}" value="0">
-                            <input id="field-{{ $name }}" type="checkbox" name="{{ $name }}" value="1" @checked($value) style="width: 20px; height: 20px;">
+                            <input id="field-{{ $name }}" type="checkbox" name="{{ $name }}" value="1" @checked($displayVal) style="width: 20px; height: 20px;">
                             <span style="font-size: 13px; color: var(--muted);">Enable / Active</span>
                         </div>
                     @elseif(in_array($type, ['select', 'choices', 'multiple']))
-                        @php $selected = $type === 'multiple' ? old($name, $record->exists ? $record->tags->modelKeys() : []) : [$value]; @endphp
+                        @php $selected = $type === 'multiple' ? old($name, $record->exists ? $record->tags->modelKeys() : []) : [$displayVal]; @endphp
                         <select id="field-{{ $name }}" name="{{ $name }}{{ $type === 'multiple' ? '[]' : '' }}" @if($type === 'multiple') multiple @endif @required($required) style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fff;">
                             @if($type !== 'multiple')<option value="">Choose…</option>@endif
                             @foreach($options[$name] as $key => $label)<option value="{{ $key }}" @selected(in_array($key, (array) $selected))>{{ $label }}</option>@endforeach
                         </select>
                     @elseif(in_array($type, ['textarea', 'richtext']))
-                        <textarea id="field-{{ $name }}" name="{{ $name }}" rows="{{ $type === 'richtext' ? 8 : 4 }}" maxlength="60000" @required($required) style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-family: inherit;">{{ $value }}</textarea>
+                        <textarea id="field-{{ $name }}" name="{{ $name }}" rows="{{ $type === 'richtext' ? 8 : 4 }}" maxlength="60000" @required($required) style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-family: inherit;">{{ $displayVal }}</textarea>
                         @if($type === 'richtext')<small style="color: var(--muted); display: block; margin-top: 4px;">Safe HTML supported: paragraphs, headings h2–h4, bold/emphasis, lists, quotes and links.</small>@endif
                     @else
-                        <input id="field-{{ $name }}" name="{{ $name }}" type="{{ $type === 'integer' ? 'number' : ($type === 'datetime-local' ? $type : 'text') }}" value="{{ $value }}" @if($type === 'integer') min="0" step="1" @else maxlength="255" @endif @required($required) style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fff;">
+                        <input id="field-{{ $name }}" name="{{ $name }}" type="{{ $type === 'integer' ? 'number' : ($type === 'datetime-local' ? $type : 'text') }}" value="{{ $displayVal }}" @if($type === 'integer') min="0" @if(in_array($name, ['price_minor', 'amount_minor', 'total_amount_minor', 'base_rate_minor'], true)) step="0.01" @else step="1" @endif @else maxlength="255" @endif @required($required) style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fff;">
+                        @if(in_array($name, ['price_minor', 'amount_minor', 'total_amount_minor', 'base_rate_minor'], true))
+                            <small style="color: var(--muted); display: block; margin-top: 4px;">Enter amount in Indian Rupees (e.g., enter <code>400</code> for ₹400.00). Automatically converted and stored securely.</small>
+                        @endif
                     @endif
 
                     @error($name)
