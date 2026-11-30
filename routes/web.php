@@ -46,6 +46,8 @@ Route::middleware(['auth'])->group(function (): void {
     Route::post('/checkout/place-order', [CheckoutController::class, 'placeOrder'])->name('checkout.order.place');
 });
 
+Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
+
 Route::get('/policies/{slug}', [PageController::class, 'policy'])
     ->whereIn('slug', ['privacy', 'terms', 'shipping-returns'])
     ->name('policies.show');
