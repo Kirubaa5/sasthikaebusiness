@@ -1,4 +1,4 @@
-# Sasthika ebusiness — Seed-Selling E-Commerce Storefront (Phase 3)
+# Sasthika ebusiness — Seed-Selling E-Commerce Storefront (Phase 4 & Production Ready)
 
 A premium, fully dynamic seed-selling e-commerce website built for **Sasthika ebusiness**, designed for production deployment on Hostinger Web or Cloud Hosting.
 
@@ -20,18 +20,20 @@ A premium, fully dynamic seed-selling e-commerce website built for **Sasthika eb
 
 ---
 
-## Implemented Phase 3 E-Commerce Features
+## Implemented Phase 4 E-Commerce & Production Features
 
-- **Google OAuth Customer Authentication**: Secure OAuth flow with state parameter validation, verified email checks, stable Google ID storage, secure session regeneration, and logout.
-- **Customer Account & Saved Addresses**: Comprehensive customer profile management, saved Indian delivery addresses CRUD with default address selection, and order history & detail views with strict ownership protection (customers can never access other customers' data).
-- **Shopping Cart & Database Persistence**: Guest session carts and authenticated database carts, variant selection against active product variants and live inventory, quantity limits & out-of-stock validation, guest cart merging upon login, and server-side authoritative pricing (never trusting browser price payloads).
-- **Secure Checkout & Shipping Calculation**: Indian PIN code validation (exact 6 digits), shipping rate calculation in INR based on delivery state and shipping zones, coupon application (percentage and fixed discounts with minimum order thresholds), and transactional order placement with online test payment or Cash on Delivery (COD) and terms acceptance.
+- **Order Management Engine**: Immutable item snapshot preservation (product name, variant, quantity, unit price, discounts, taxes), unique order numbers (`SAS-XXXXXXXX`), database transactions with row-level locking (`lockForUpdate()`) for concurrency safety, and a validated 7-stage order lifecycle separating payment status from fulfillment status.
+- **Payment Gateway Integration (Razorpay & COD)**: Server-side Razorpay order creation, HMAC SHA-256 signature verification, webhook signature validation with duplicate event protection (`payment_events`), failed payment recovery, refunds, and Cash on Delivery (COD). Never trusts client-side callbacks blindly.
+- **Inventory Management Engine**: SKU-based stock tracking, atomic stock deductions, automatic restoration on cancellations/refunds, low-stock detection, and inventory adjustment history (`inventory_transactions`).
+- **Professional Admin Dashboard**: Real-time business metrics (Revenue, Orders, Customers, Products Sold, Pending Orders, Low-Stock Alerts) and full administrative modules for Products, Categories, Variant Inventory, Orders, Customers, Payments, Shipments, Refunds, Coupons, Blog Posts, Banners, Shipping Zones, Business Settings, and Role-Based Access Control (Admin vs Editor RBAC).
+- **Customer Order Experience & Invoices**: Status timelines, shipment tracking details, printable invoices/receipts, cancellation requests, and customer support contact options.
+- **Production Hardening & Hostinger Deployment**: Automated optimization commands (`optimize`, `config:cache`, `route:cache`, `view:cache`), security headers, robots protection, CSRF configuration, and robust error handling.
 
 ---
 
 ## Testing & Quality Assurance
 
-- **PHPUnit Feature Test Suite**: 71 tests, 344 assertions passing successfully (`tests/Feature/PhaseThreeTest.php`, `AdminFeatureTest.php`, `BlogTest.php`, `StorefrontTest.php`) covering guest browsing, Google OAuth callback validation, cart persistence, cart sync on login, out-of-stock validation, server-side authoritative pricing, unauthorized account access protection, and PIN code / shipping calculations.
+- **PHPUnit Feature Test Suite**: 75 tests, 357 assertions passing successfully (`tests/Feature/PhaseFourTest.php`, `PhaseThreeTest.php`, `AdminFeatureTest.php`, `BlogTest.php`, `StorefrontTest.php`) covering purchasing workflows, concurrent inventory locking, duplicate payment idempotency, Razorpay signature verification, cancellations, refunds, and unauthorized admin access protection.
 
 ---
 
